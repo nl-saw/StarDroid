@@ -6555,7 +6555,6 @@ final class NativeSurface extends SurfaceView
     worldHeight = h;
     allocateWorldBitmap();
     if (placement || interruptedPlacement136) parkWorldPointer137();
-    accumulator = 0;
   }
 
   private void allocateWorldBitmap() {

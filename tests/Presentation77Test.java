@@ -33,9 +33,9 @@ public final class Presentation77Test {
   check(NativeBridge.voice==21,"Briefing transmission failed to play at its authored cue");
   check(restored.transmissionDuration==1,"Recording length overrode the authored hold");
   restored.tick(1);check(!restored.transmission && NativeBridge.voice==21,"Ending a hold cut off its recording");
-  FakePrefs prefs=new FakePrefs();prefs.value="{\"version\":2,\"preset\":\"Custom\",\"holdMs\":350}";
+  FakePrefs prefs=new FakePrefs();prefs.value="{\"version\":2,\"preset\":\"Custom\"}";
   ControlSettings controls=new ControlSettings();controls.load(prefs);
-  check(controls.originalLarvae&&controls.holdMs==350,"Existing-user migration lost settings or default-on larvae");
+  check(controls.originalLarvae,"Existing-user migration lost settings or default-on larvae");
   controls.originalLarvae=false;controls.save(prefs);ControlSettings next=new ControlSettings();next.load(prefs);
   check(!next.originalLarvae,"Larvae opt-out did not persist");
   for(String preset:new String[]{"Comfortable","Precise","Drag to select"}){next.preset(preset);check(next.originalLarvae,"Preset did not use original larvae default");}

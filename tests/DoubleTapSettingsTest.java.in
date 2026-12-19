@@ -1,0 +1,42 @@
+package org.openbw.androidtest;
+
+public final class DoubleTapSettingsTest {
+  static int checks;
+  static void check(boolean ok, String why) { checks++; if (!ok) throw new AssertionError(why); }
+  static final class Prefs implements android.content.SharedPreferences {
+    String value = "{}";
+    public String getString(String key, String fallback) { return value; }
+    public Editor edit() {
+      return new Editor() {
+        public Editor putString(String key, String text) { value = text; return this; }
+        public void apply() {}
+      };
+    }
+  }
+  static ControlSettings load(String json) {
+    Prefs prefs = new Prefs(); prefs.value = json;
+    ControlSettings controls = new ControlSettings(); controls.load(prefs);
+    return controls;
+  }
+  public static void main(String[] args) {
+    ControlSettings fresh = new ControlSettings();
+    check(fresh.doubleTapMs == 500, "Fresh default double-tap window is not 500 ms");
+    for (String name : new String[]{"Comfortable", "Precise", "Drag to select"}) {
+      fresh.preset(name);
+      check(fresh.doubleTapMs == 500, name + " preset double-tap window is not 500 ms");
+    }
+    check(load("{\"version\":2,\"preset\":\"Custom\",\"doubleTapMs\":300}").doubleTapMs == 500,
+        "Old 300 ms default was not raised");
+    check(load("{\"version\":2,\"preset\":\"Custom\",\"doubleTapMs\":350}").doubleTapMs == 350,
+        "A deliberately customized double-tap window was overwritten");
+    check(load("{\"version\":3,\"preset\":\"Custom\",\"doubleTapMs\":300}").doubleTapMs == 300,
+        "A current custom window was overwritten");
+    check(load("{\"version\":2,\"preset\":\"Custom\",\"doubleTapMs\":900}").doubleTapMs == 800,
+        "Maximum double-tap window is not 800 ms");
+    Prefs saved = new Prefs(); saved.value = "{\"version\":2,\"preset\":\"Custom\",\"doubleTapMs\":300}";
+    ControlSettings migrate = new ControlSettings(); migrate.load(saved); migrate.save(saved);
+    check(saved.value.contains("\"version\":3") && saved.value.contains("\"doubleTapMs\":500"),
+        "Migrated window was not saved as version 3 with 500 ms");
+    System.out.println("RESULT {\"passed\":true,\"checks\":" + checks + "}");
+  }
+}

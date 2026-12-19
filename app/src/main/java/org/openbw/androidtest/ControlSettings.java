@@ -6,9 +6,9 @@ import org.json.JSONObject;
 /** Device preferences, independent of the mission and save-slot state. */
 final class ControlSettings {
   String preset;
-  int dragMode, holdMs, radius, doubleTapMs, tooltipMs, miniHoldMs, placementOffset, selectionButton;
+  int dragMode, radius, doubleTapMs, tooltipMs, miniHoldMs, placementOffset, selectionButton;
   float panSpeed, pinchSpeed;
-  boolean doubleTap, holdSelect, attackTap, pinchZoom, reversePan, minimapOrders,
+  boolean doubleTap, attackTap, pinchZoom, reversePan, minimapOrders,
       tooltips, confirmBuild, placementButtonsFollow, placementScroll, groundOrders, controlGroups, commandModeButton, lowerSelectionButton149, sideMargins192, originalLarvae, singleLarvaMorph;
 
   // originalLarvae/singleLarvaMorph are retained only to migrate pre113 preferences.
@@ -18,11 +18,10 @@ final class ControlSettings {
   void preset(String name) {
     preset = name;
     dragMode = name.equals("Drag to select") ? 1 : 0;
-    holdMs = name.equals("Precise") ? 260 : 180;
     radius = name.equals("Precise") ? 8 : 28;
-    doubleTapMs = 300; tooltipMs = 220; miniHoldMs = 450; placementOffset = 48;
+    doubleTapMs = 500; tooltipMs = 220; miniHoldMs = 450; placementOffset = 48;
     panSpeed = pinchSpeed = 1;
-    doubleTap = holdSelect = attackTap = pinchZoom = tooltips = confirmBuild = placementButtonsFollow = placementScroll = true;
+    doubleTap = attackTap = pinchZoom = tooltips = confirmBuild = placementButtonsFollow = placementScroll = true;
     minimapOrders = false; reversePan = false; groundOrders = true; selectionButton = 1; controlGroups = false; commandModeButton = true;
     lowerSelectionButton149 = false; sideMargins192 = false;
     originalLarvae = true; singleLarvaMorph = false;
@@ -31,10 +30,11 @@ final class ControlSettings {
   void load(SharedPreferences prefs) {
     try {
       JSONObject j = new JSONObject(prefs.getString("touch-controls", "{}"));
+      int version = j.optInt("version", 1);
       preset = j.optString("preset", preset);
       selectionButton = clamp(j.optInt("selectionButton", selectionButton), 0, 2);
       // Migrate the old preset default; preserve a deliberately customized side.
-      if (j.optInt("version", 1) < 2 && !preset.equals("Custom") && selectionButton == 2) selectionButton = 1;
+      if (version < 2 && !preset.equals("Custom") && selectionButton == 2) selectionButton = 1;
       groundOrders = j.optBoolean("groundOrders", true);
       controlGroups = j.optBoolean("controlGroups", false);
       commandModeButton = j.optBoolean("commandModeButton", true);
@@ -43,16 +43,17 @@ final class ControlSettings {
       originalLarvae = j.optBoolean("originalLarvae", true);
       singleLarvaMorph = j.optBoolean("singleLarvaMorph", false);
       dragMode = clamp(j.optInt("dragMode", dragMode), 0, 1);
-      holdMs = clamp(j.optInt("holdMs", holdMs), 100, 600);
       radius = clamp(j.optInt("radius", radius), 0, 40);
-      doubleTapMs = clamp(j.optInt("doubleTapMs", doubleTapMs), 180, 500);
+      doubleTapMs = clamp(j.optInt("doubleTapMs", doubleTapMs), 180, 800);
+      // The old default was 300 ms; raise that saved default, but keep a
+      // deliberately customized double-tap window.
+      if (version < 3 && doubleTapMs == 300) doubleTapMs = 500;
       tooltipMs = clamp(j.optInt("tooltipMs", tooltipMs), 150, 800);
       miniHoldMs = clamp(j.optInt("miniHoldMs", miniHoldMs), 250, 800);
       placementOffset = clamp(j.optInt("placementOffset", placementOffset), 0, 96);
       panSpeed = finite(j.optDouble("panSpeed", panSpeed));
       pinchSpeed = finite(j.optDouble("pinchSpeed", pinchSpeed));
       doubleTap = j.optBoolean("doubleTap", doubleTap);
-      holdSelect = j.optBoolean("holdSelect", holdSelect);
       attackTap = j.optBoolean("attackTap", attackTap);
       pinchZoom = j.optBoolean("pinchZoom", pinchZoom);
       reversePan = j.optBoolean("reversePan", reversePan);
@@ -67,11 +68,11 @@ final class ControlSettings {
   void save(SharedPreferences prefs) {
     try {
       JSONObject j = new JSONObject();
-      j.put("version", 2).put("sideMargins", sideMargins192).put("commandModeButton", commandModeButton).put("lowerSelectionButton", lowerSelectionButton149).put("controlGroups", controlGroups).put("preset", preset).put("selectionButton", selectionButton).put("groundOrders", groundOrders).put("dragMode", dragMode).put("holdMs", holdMs)
+      j.put("version", 3).put("sideMargins", sideMargins192).put("commandModeButton", commandModeButton).put("lowerSelectionButton", lowerSelectionButton149).put("controlGroups", controlGroups).put("preset", preset).put("selectionButton", selectionButton).put("groundOrders", groundOrders).put("dragMode", dragMode)
           .put("radius", radius).put("doubleTapMs", doubleTapMs).put("tooltipMs", tooltipMs)
           .put("miniHoldMs", miniHoldMs).put("placementOffset", placementOffset)
           .put("panSpeed", panSpeed).put("pinchSpeed", pinchSpeed)
-          .put("doubleTap", doubleTap).put("holdSelect", holdSelect).put("attackTap", attackTap)
+          .put("doubleTap", doubleTap).put("attackTap", attackTap)
           .put("pinchZoom", pinchZoom).put("reversePan", reversePan)
           .put("minimapOrders", minimapOrders).put("tooltips", tooltips).put("confirmBuild", confirmBuild)
           .put("placementButtonsFollow", placementButtonsFollow).put("placementScroll", placementScroll)
@@ -81,7 +82,7 @@ final class ControlSettings {
   }
 
   String dragGesture(long elapsed) {
-    return dragMode == 1 || elapsed >= holdMs ? "box" : "pan";
+    return dragMode == 1 ? "box" : "pan";
   }
   float panFactor() { return panSpeed * (reversePan ? -1 : 1); }
   static int clamp(int n, int lo, int hi) { return Math.max(lo, Math.min(hi, n)); }

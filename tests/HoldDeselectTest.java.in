@@ -1,0 +1,80 @@
+package org.openbw.androidtest;
+
+public final class HoldDeselectTest {
+  static int checks;
+  static void check(boolean ok, String why) { checks++; if (!ok) throw new AssertionError(why); }
+  static final class NativeBridge {
+    static int selected = -1, clears, cancels;
+    static int value(int query, int argument) { return query == 1 ? selected : 0; }
+    static void command(int op, int a, int b, int c, int d) { if (op == 5) cancels++; if (op == 56) clears++; }
+  }
+  static final class SystemClock {
+    static long now;
+    static long uptimeMillis() { return now; }
+  }
+  static final int HOLD_DESELECT_MS = 500;
+  static final float HOLD_DESELECT_SLOP = 24;
+  boolean activeGame = true, targeting, placement;
+  String gesture = "tap", page = "game", modal = "";
+  Object pendingScreen;
+  float downX, downY, lastX, lastY;
+  long downAt = 1000;
+  /* METHOD */
+  static HoldDeselectTest fresh() {
+    NativeBridge.selected = -1; NativeBridge.clears = 0; NativeBridge.cancels = 0; SystemClock.now = 0;
+    return new HoldDeselectTest();
+  }
+  static void held(HoldDeselectTest h, int selected, long now) {
+    NativeBridge.selected = selected; SystemClock.now = now;
+    h.updateHoldDeselect();
+  }
+  public static void main(String[] args) {
+    HoldDeselectTest h = fresh();
+    held(h, 5, 1499);
+    check(NativeBridge.clears == 0 && h.gesture.equals("tap"), "Hold cleared before 500 ms");
+    held(h, 5, 1500);
+    check(NativeBridge.clears == 1 && h.gesture.equals("deselect"), "500 ms hold did not clear selection");
+    held(h, 5, 2000);
+    check(NativeBridge.clears == 1, "A later frame cleared the selection twice");
+
+    h = fresh(); h.gesture = "pan"; h.lastX = 10; h.lastY = 5;
+    held(h, 5, 1500);
+    check(NativeBridge.clears == 1 && h.gesture.equals("deselect"), "Small jitter during a hold lost the gesture");
+
+    h = fresh(); h.gesture = "pan"; h.lastX = 200; h.lastY = 100;
+    held(h, 5, 1500);
+    check(NativeBridge.clears == 0 && h.gesture.equals("pan"), "A real drag deselected the selection");
+
+    h = fresh(); h.gesture = "box"; h.lastX = 10; h.lastY = 5;
+    held(h, 5, 1500);
+    check(NativeBridge.clears == 1 && NativeBridge.cancels == 1 && h.gesture.equals("deselect"),
+        "A small box gesture did not cancel and clear");
+
+    h = fresh(); h.gesture = "box"; h.lastX = 200; h.lastY = 100;
+    held(h, 5, 1500);
+    check(NativeBridge.clears == 0 && NativeBridge.cancels == 0 && h.gesture.equals("box"),
+        "A real box drag was cancelled");
+
+    h = fresh(); held(h, -1, 1600);
+    check(NativeBridge.clears == 0 && h.gesture.equals("tap"), "Empty selection changed the hold gesture");
+
+    for (String why : new String[]{"targeting", "placement", "modal", "page", "inactive", "pending"}) {
+      h = fresh();
+      if (why.equals("targeting")) h.targeting = true;
+      if (why.equals("placement")) h.placement = true;
+      if (why.equals("modal")) h.modal = "controls";
+      if (why.equals("page")) h.page = "menu";
+      if (why.equals("inactive")) h.activeGame = false;
+      if (why.equals("pending")) h.pendingScreen = new Object();
+      held(h, 5, 1600);
+      check(NativeBridge.clears == 0 && h.gesture.equals("tap"), "Hold cleared while " + why);
+    }
+
+    h = fresh(); held(h, 5, 1600);
+    h.gesture = "deselect";
+    int before = NativeBridge.clears;
+    h.updateHoldDeselect();
+    check(NativeBridge.clears == before, "Deselect gesture retriggered on later frames");
+    System.out.println("RESULT {\"passed\":true,\"checks\":" + checks + "}");
+  }
+}

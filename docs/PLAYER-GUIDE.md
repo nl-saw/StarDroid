@@ -52,15 +52,15 @@ Open **Menu → Options → Controls** during a match. **Controls guides**, the 
 
 ### Selection
 
-Selection hold, double-tap and drag tolerances are grouped under **Timing & accuracy**. Custom and multiplayer **Match options** separately control whether Select Larvae uses one Hatchery or all Hatcheries, and whether a morph command uses one larva per press. These gameplay choices are set before a match. Select Larvae remains available while a Hatchery, Lair or Hive researches or upgrades.
+Tap tolerance, double-tap timing and drag mode are grouped under **Timing & accuracy**. Custom and multiplayer **Match options** separately control whether Select Larvae uses one Hatchery or all Hatcheries, and whether a morph command uses one larva per press. These gameplay choices are set before a match. Select Larvae remains available while a Hatchery, Lair or Hive researches or upgrades.
 
-- **Drag to pan / hold to select** is the default. Start dragging immediately to move the camera; hold briefly first to draw a selection box. The default selection hold is about 180 ms.
-- You can switch to **Drag to select / two fingers pan** under **Selection settings**.
-- **Hold tap always selects** helps distinguish selection from a ground order.
+- **Drag to pan** is the default. Dragging with one finger moves the camera; tapping selects units.
+- You can switch the **Drag** setting to **Select / two fingers pan** under **Selection settings**.
+- Hold one finger on the battlefield for 500 ms to clear the current selection (units or buildings).
 - The selection-mode button arms selection when you need it. It can be moved to the other side or hidden.
 - **Controls → Selection settings → Touch buttons in side margins** moves touch controls into the unused side space in normal 4:3 mode. Selection and move/attack buttons keep their original vertical positions, including the lower selection-button option. This option appears only when enough safe space is available, and starts off. If the screen no longer has room, controls return to their ordinary positions.
 - **Lower selection button** moves the cursor button below the screen's midpoint to avoid a landscape camera cutout. Large buttons move slightly inward if necessary to clear the console. The touch area follows the visible button.
-- Double-tap selects units of the same type. Its timing window and selection tap tolerance are adjustable.
+- Double-tap selects units of the same type. The timing window defaults to 500 ms and is adjustable; the selection tap tolerance is adjustable separately.
 
 ### Camera
 
@@ -233,8 +233,8 @@ Heroes still require their relevant technology. Infested Duran needs a Lair or H
 | Import screen keeps appearing | All three core archives must show as installed. Let each import finish. |
 | Missing mission or movie | Import the corresponding original installation-media archive and check Installed content. |
 | Grey upgrade icon | Read the description for the next level's technology requirement; also check resources, power, and whether another producer is researching it. |
-| Camera moves instead of box selection | Hold before dragging, or change the drag preference. |
-| Accidental ground orders | Use the selection-mode button, hold to select, or disable ground-tap orders. |
+| Camera moves instead of box selection | Use the selection-mode button, or change the **Drag** setting to **Select / two fingers pan**. |
+| Accidental ground orders | Use the selection-mode button or disable ground-tap orders. |
 | Host is not visible | Check discovery permissions, Bluetooth discoverability, connection mode, and Search Again. |
 | Wi-Fi Direct connection fails | Retry with Bluetooth-only mode on the devices. |
 | APK update rejected | Check architecture and signing identity. Avoid uninstalling while troubleshooting if you need saved data. |

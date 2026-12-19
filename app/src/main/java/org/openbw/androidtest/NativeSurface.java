@@ -14,6 +14,8 @@ import org.json.*;
 /** One native render worker; Android vsync schedules frames, no browser runtime. */
 final class NativeSurface extends SurfaceView
     implements SurfaceHolder.Callback, Choreographer.FrameCallback {
+  private static final int HOLD_DESELECT_MS = 500;
+  private static final float HOLD_DESELECT_SLOP = 24;
   private final MainActivity activity;
   private final File files, gameFiles, cache, archiveCache210;
   private final SharedPreferences prefs;
@@ -2467,6 +2469,7 @@ final class NativeSurface extends SurfaceView
 
   private void tick(double dt) {
     syncAudio();
+    updateHoldDeselect();
     advanceLists(dt);
     advanceGamepad(dt);
     advanceDesktop(dt);
@@ -6198,7 +6201,7 @@ final class NativeSurface extends SurfaceView
           + (controls.doubleTap ? "Double tap to select its type.\n" : "Double tap selection is off.\n")
           + (controls.groundOrders ? "Army ground taps: " + (controls.attackTap ? "attack move.\n" : "move.\n") : "Ground-tap orders are off. Use command buttons.\n")
           + "Workers move, gather and build.\n"
-          + (controls.dragMode == 1 ? "Drag to select; use two fingers to pan.\n" : "Drag to pan; hold, then drag to select.\n")
+          + (controls.dragMode == 1 ? "Drag to select; use two fingers to pan.\n" : "Drag to pan; tap to select.\n")
           + (zoomRange.canZoom() && controls.pinchZoom ? "Pinch with two fingers to zoom.\n" : "Pinch zoom is off.\n")
           + "Tap or drag the minimap to move the camera.\n"
           + (controls.confirmBuild ? "Position a building, then tap Build.\n" : "Release your finger to place a building.\n")
@@ -6440,21 +6443,19 @@ final class NativeSurface extends SurfaceView
       navigationOption(c,"Mouse & keyboard",x+22,y+208,324,this::openDesktopSettings);
       navigationOption(c, "Controls guides", x + 22, y + 248, 324, () -> modal = "control-guides");
     } else if (modal.equals("control-select")) {
-      toggle(c, "Hold tap always selects", controls.holdSelect, x + 22, y + 44, () -> changeControls(() -> controls.holdSelect = !controls.holdSelect));
-      toggle(c, "Double tap selects same type", controls.doubleTap, x + 22, y + 78, () -> changeControls(() -> controls.doubleTap = !controls.doubleTap));
-      controlOption(c, "Selection button: " + new String[]{"Off", "Left", "Right"}[controls.selectionButton], x, y + 112, () -> controls.selectionButton = (controls.selectionButton + 1) % 3);
-      toggle(c, "Show control group buttons", controls.controlGroups, x + 22, y + 146, () -> changeControls(() -> controls.controlGroups = !controls.controlGroups));
-      toggle(c, "Lower selection button", controls.lowerSelectionButton149, x + 22, y + 180,
+      toggle(c, "Double tap selects same type", controls.doubleTap, x + 22, y + 44, () -> changeControls(() -> controls.doubleTap = !controls.doubleTap));
+      controlOption(c, "Selection button: " + new String[]{"Off", "Left", "Right"}[controls.selectionButton], x, y + 78, () -> controls.selectionButton = (controls.selectionButton + 1) % 3);
+      toggle(c, "Show control group buttons", controls.controlGroups, x + 22, y + 112, () -> changeControls(() -> controls.controlGroups = !controls.controlGroups));
+      toggle(c, "Lower selection button", controls.lowerSelectionButton149, x + 22, y + 146,
           () -> changeControls(() -> controls.lowerSelectionButton149 = !controls.lowerSelectionButton149));
       boolean margins=sideControlsAvailable192();
-      if(margins)toggle(c,"Touch buttons in side margins",controls.sideMargins192,x+22,y+214,
+      if(margins)toggle(c,"Touch buttons in side margins",controls.sideMargins192,x+22,y+180,
           ()->changeControls(()->controls.sideMargins192=!controls.sideMargins192));
-      navigationOption(c, "Timing & accuracy", x + 22, y + (margins?248:214), 324, () -> modal = "control-timing");
+      navigationOption(c, "Timing & accuracy", x + 22, y + (margins?214:180), 324, () -> modal = "control-timing");
     } else if (modal.equals("control-timing")) {
-      controlOption(c, "Drag: " + (controls.dragMode == 0 ? "Pan / hold to select" : "Select / two fingers pan"), x, y + 45, () -> controls.dragMode = 1 - controls.dragMode);
-      controlOption(c, "Selection hold: " + controls.holdMs + " ms", x, y + 76, () -> controls.holdMs = controls.holdMs >= 500 ? 100 : controls.holdMs + 50);
-      controlOption(c, "Tap tolerance: " + (controls.radius == 0 ? "Exact" : controls.radius), x, y + 107, () -> controls.radius = controls.radius >= 40 ? 0 : Math.min(40, controls.radius + 4));
-      controlOption(c, "Double tap window: " + controls.doubleTapMs + " ms", x, y + 138, () -> controls.doubleTapMs = controls.doubleTapMs >= 500 ? 200 : controls.doubleTapMs + 50);
+      controlOption(c, "Drag: " + (controls.dragMode == 0 ? "Pan" : "Select / two fingers pan"), x, y + 45, () -> controls.dragMode = 1 - controls.dragMode);
+      controlOption(c, "Tap tolerance: " + (controls.radius == 0 ? "Exact" : controls.radius), x, y + 76, () -> controls.radius = controls.radius >= 40 ? 0 : Math.min(40, controls.radius + 4));
+      controlOption(c, "Double tap window: " + controls.doubleTapMs + " ms", x, y + 107, () -> controls.doubleTapMs = controls.doubleTapMs >= 800 ? 200 : controls.doubleTapMs + 50);
     } else if (modal.equals("control-camera")) {
       controlOption(c, "Pan speed: " + Math.round(controls.panSpeed * 100) + "%", x, y + 40, () -> controls.panSpeed = controls.panSpeed >= 2.5f ? .5f : controls.panSpeed + .25f);
       controlOption(c, "Pinch sensitivity: " + Math.round(controls.pinchSpeed * 100) + "%", x, y + 72, () -> controls.pinchSpeed = controls.pinchSpeed >= 2.5f ? .5f : controls.pinchSpeed + .25f);
@@ -7414,6 +7415,19 @@ final class NativeSurface extends SurfaceView
     hoverButton = hot;
   }
 
+  private void updateHoldDeselect() {
+    float moved = (float) Math.hypot(lastX - downX, lastY - downY);
+    boolean smallHold = gesture.equals("tap")
+        || ((gesture.equals("pan") || gesture.equals("box")) && moved <= HOLD_DESELECT_SLOP);
+    if (!smallHold || !activeGame || !page.equals("game") || !modal.isEmpty()
+        || pendingScreen != null || targeting || placement
+        || SystemClock.uptimeMillis() - downAt < HOLD_DESELECT_MS
+        || NativeBridge.value(1, 0) < 0) return;
+    if (gesture.equals("box")) NativeBridge.command(5, 0, 0, 0, 0);
+    NativeBridge.command(56, 0, 0, 0, 0);
+    gesture = "deselect";
+  }
+
   private void touch(MotionEvent e) {
     int action = e.getActionMasked();
     float x = lx(e.getX()), y = ly(e.getY());
@@ -7429,7 +7443,8 @@ final class NativeSurface extends SurfaceView
     }
     // Recognize a box before HUD routing: the first move can jump straight
     // onto a control, while the gesture still belongs to its world origin.
-    if (action == MotionEvent.ACTION_MOVE && gesture.equals("tap")
+    if (action == MotionEvent.ACTION_MOVE
+        && (gesture.equals("tap") || gesture.equals("deselect"))
         && Math.hypot(x-downX,y-downY) > 10 / physicalScale()
         && (oneShotSelect || !targeting && controls.dragGesture(time-downAt).equals("box"))) {
       gesture = "box";
@@ -7442,7 +7457,7 @@ final class NativeSurface extends SurfaceView
         && e.getPointerCount() > 1
         && page.equals("game")
         && modal.isEmpty()
-        && Arrays.asList("tap", "pan", "box", "place", "aim", "pinch").contains(gesture)) {
+        && Arrays.asList("tap", "pan", "box", "place", "aim", "pinch", "deselect").contains(gesture)) {
       // A finger can be lifted and put back while the other stays down. Re-baseline
       // distance, zoom and midpoint so the next pinch continues from the current view.
       cameraPan.reset();eudDesktopScroll102.reset();eudTouchScroll102.reset();eudPadScroll102.reset();
@@ -7591,7 +7606,7 @@ final class NativeSurface extends SurfaceView
         listMoveTime = time;
         return;
       }
-      if (gesture.equals("tap") && distance > 10 / physicalScale()) {
+      if ((gesture.equals("tap") || gesture.equals("deselect")) && distance > 10 / physicalScale()) {
         gesture = oneShotSelect ? "box" : targeting ? "aim" : controls.dragGesture(time - downAt);
         if (gesture.equals("box")) {
           NativeBridge.command(0, (int) (downX / zoom), (int) (downY / zoom), 0, 0);
@@ -7683,7 +7698,16 @@ final class NativeSurface extends SurfaceView
         mini(x, y, controls.minimapOrders && time - downAt >= controls.miniHoldMs);
         return;
       }
-      if (mode.equals("box")) {
+      boolean smallHold = mode.equals("tap")
+          || ((mode.equals("pan") || mode.equals("box"))
+              && Math.hypot(x - downX, y - downY) <= HOLD_DESELECT_SLOP);
+      boolean holdClear = smallHold && !targeting && time - downAt >= HOLD_DESELECT_MS
+          && NativeBridge.value(1, 0) >= 0;
+      if (holdClear) {
+        if (mode.equals("box")) NativeBridge.command(5, 0, 0, 0, 0);
+        NativeBridge.command(56, 0, 0, 0, 0);
+      }
+      else if (mode.equals("box")) {
         // Native selection consumes motion before the button-up edge.
         NativeBridge.command(0, (int)(x/zoom), (int)(y/zoom), 0, 0);
         NativeBridge.command(1, 0, 1, (int)(x/zoom), (int)(y/zoom));
@@ -7693,13 +7717,13 @@ final class NativeSurface extends SurfaceView
             4,
             (int) (x / zoom),
             (int) (y / zoom),
-            controls.doubleTap && lastTapAt != 0 && time - lastTapAt < controls.doubleTapMs && Math.hypot(x - lastTapX, y - lastTapY) < 20 / physicalScale() ? 1 : 0,
-            oneShotSelect || (controls.holdSelect && !targeting && time - downAt >= controls.holdMs) ? 1 : 0);
+            controls.doubleTap && lastTapAt != 0 && downAt - lastTapAt < controls.doubleTapMs && Math.hypot(x - lastTapX, y - lastTapY) < 20 / physicalScale() ? 1 : 0,
+            oneShotSelect ? 1 : 0);
         lastTapAt = time;
         lastTapX = x;
         lastTapY = y;
       }
-      if (mode.equals("box") || mode.equals("tap")) oneShotSelect = false;
+      if (mode.equals("box") || mode.equals("tap") || mode.equals("deselect")) oneShotSelect = false;
       parkWorldPointer137();
     }
   }
@@ -7792,7 +7816,8 @@ final class NativeSurface extends SurfaceView
       return true;
     }
     if (action == MotionEvent.ACTION_DOWN || !page.equals("game") || !modal.isEmpty()
-        || !(gesture.equals("tap") || gesture.equals("box") || gesture.equals("aim"))) return false;
+        || !(gesture.equals("tap") || gesture.equals("deselect") || gesture.equals("box")
+            || gesture.equals("aim"))) return false;
     // A world-owned rectangle keeps its pointer when it crosses HUD artwork.
     if (gesture.equals("box") && x >= 0 && x < logicalWidth && y >= 0 && y < 480) return false;
     if (gamepadWorld(x, y)) return false;

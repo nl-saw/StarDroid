@@ -399,6 +399,8 @@ static void minimap_action(int x,int y,bool right){
 }
 static void command(int op,int a,int b,int c,int d){
  if(op==55){bwgame::campaign_ui::show_subtitles222=a!=0;return;}
+ // Clear only the local selection; this never enters lockstep, saves or replays.
+ if(op==56){if(g_ui){g_ui->current_selection_clear();g_ui->on_selection(false);}return;}
  if(op==53){if(hard_campaign_available217()&&!naudio::playing(62))g_campaign->finish_paused_voice219(a,b);return;}
  if(op==54){if(hard_campaign_available217())g_campaign->restore_voice_mute219(a,b,c);return;}
  if(op==52){if(hard_campaign_available217())g_campaign->hard_campaign_ai217=a!=0;return;}

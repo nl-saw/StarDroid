@@ -45,7 +45,7 @@ def main():
       'wheelRetainsDeviceAndEditorGuards':'desktopSettings.wheelZoom&&!profileEditing&&!chatEditing&&gamepadWorld(desktopX,desktopY)&&desktop.buttons==0' in method(s,'desktopWheel'),
       'pinchPanningRetained':s.index('panCamera((lastX - midX)')<s.index(pinch),
       'guideReflectsFixedRange':'zoomRange.canZoom() && controls.pinchZoom' in s,
-      'pinchRestartsAfterOneFingerLift':'Arrays.asList("tap", "pan", "box", "place", "aim", "pinch").contains(gesture)' in s,
+      'pinchRestartsAfterOneFingerLift':'Arrays.asList("tap", "pan", "box", "place", "aim", "pinch", "deselect").contains(gesture)' in s,
       'saveRestoreResizes':'zoom=zoomRange.limit((float)info.optDouble("zoom",1));' in s and 'resizeWorld();NativeBridge.command(6,1,0,0,0);' in s,
       'nativeViewportMathRetained':'Math.round(logicalWidth / zoom)' in method(s,'resizeWorld') and 'Math.round(480 / zoom)' in method(s,'resizeWorld'),
     }
